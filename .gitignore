@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+*.local
+coverage
+
+# AI and Project Memory
+GEMINI.md
+MEMORY.md
+instructions.txt
+.gemini/
+.agents/

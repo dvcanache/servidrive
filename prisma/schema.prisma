@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum KycStatus {
+  PENDING
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  NATIONAL_ID
+  PASSPORT
+  SELFIE
+}
+
+enum CardStatus {
+  ACTIVE
+  BLOCKED
+  INACTIVE
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+}
+
+enum PaymentProvider {
+  ZINLI
+  BINANCE_PAY
+  BANK_TRANSFER
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique
+  passwordHash      String    @map("password_hash")
+  fullName          String    @map("full_name")
+  kycStatus         KycStatus @default(PENDING) @map("kyc_status")
+  autoDebitEnabled  Boolean   @default(false) @map("auto_debit_enabled")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  kycDocuments      KycDocument[]
+  digitalCards      DigitalCard[]
+  paymentMandates   PaymentMandate[]
+
+  @@map("users")
+}
+
+model KycDocument {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  documentType DocumentType @map("document_type")
+  secureUrl    String       @map("secure_url")
+  uploadedAt   DateTime     @default(now()) @map("uploaded_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("kyc_documents")
+}
+
+model DigitalCard {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  cardNumberHash  String     @map("card_number_hash")
+  balanceAmount   Decimal    @db.Decimal(10, 2) @map("balance_amount")
+  status          CardStatus @default(ACTIVE)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  user             User                @relation(fields: [userId], references: [id])
+  ledgerTransactions LedgerTransaction[]
+
+  @@map("digital_cards")
+}
+
+model LedgerTransaction {
+  id             String          @id @default(uuid()) @db.Uuid
+  cardId         String          @map("card_id") @db.Uuid
+  idempotencyKey String          @unique @map("idempotency_key")
+  type           TransactionType
+  amount         Decimal         @db.Decimal(10, 2)
+  reference      String
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  card DigitalCard @relation(fields: [cardId], references: [id])
+
+  @@map("ledger_transactions")
+}
+
+model PaymentMandate {
+  id         String          @id @default(uuid()) @db.Uuid
+  userId     String          @map("user_id") @db.Uuid
+  provider   PaymentProvider
+  vaultToken String          @map("vault_token")
+  isActive   Boolean         @default(true) @map("is_active")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("payment_mandates")
+}
